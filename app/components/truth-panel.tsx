@@ -44,6 +44,7 @@ interface TruthPanelProps {
 	onNextJob?: () => void
 	hasCoverLetter?: boolean
 	refetchKey?: number
+	resumeContentVersion?: number
 }
 
 type Layer = 'verdict' | 'conversation' | 'generating' | 'done' | 'analysis'
@@ -320,12 +321,14 @@ export function TruthPanel({
 	onNextJob,
 	hasCoverLetter,
 	refetchKey,
+	resumeContentVersion,
 }: TruthPanelProps) {
 	const fetcher = useFetcher<ExperienceMatch>()
 	const bulletFetcher = useFetcher<{ bullets: GeneratedBullet[] }>()
 	const prevJobIdRef = useRef<string | null>(null)
 	const matchLoadedCalledRef = useRef(false)
 	const [layer, setLayer] = useState<Layer>('verdict')
+	const matchVersionRef = useRef<number | undefined>(undefined)
 	const [lastGaps, setLastGaps] = useState<string[]>([])
 	const [lastAlreadyCovered, setLastAlreadyCovered] = useState<string[]>([])
 	const [lastAddedCount, setLastAddedCount] = useState(0)
@@ -366,9 +369,10 @@ export function TruthPanel({
 	useEffect(() => {
 		if (fetcher.data && !matchLoadedCalledRef.current) {
 			matchLoadedCalledRef.current = true
+			matchVersionRef.current = resumeContentVersion
 			onMatchLoaded?.()
 		}
-	}, [fetcher.data, onMatchLoaded])
+	}, [fetcher.data, onMatchLoaded, resumeContentVersion])
 
 	// When bullets arrive, convert and call parent
 	const bulletDataProcessedRef = useRef<unknown>(null)
@@ -483,6 +487,11 @@ export function TruthPanel({
 		return (
 			<div style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 20 }}>
 				<style>{`@keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }`}</style>
+				<div style={{ fontSize: 13, color: c.muted, display: 'flex', alignItems: 'center', gap: 8 }}>
+					<Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+					Analyzing your resume against this role...
+				</div>
+				<style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
 				<SkeletonBlock width="40%" height={14} c={c} />
 				<SkeletonBlock width="70%" height={40} c={c} />
 				<SkeletonBlock width="100%" height={16} c={c} />
@@ -521,8 +530,39 @@ export function TruthPanel({
 	const hasMissingReqs = missingReqs.length > 0
 	const isMismatch = match.level === 'mismatch'
 
+	const resumeChangedSinceMatch = matchVersionRef.current !== undefined && resumeContentVersion !== undefined && resumeContentVersion > matchVersionRef.current
+
 	return (
 		<div style={{ display: 'flex', flexDirection: 'column', height: '100%', padding: '32px 28px', overflow: 'auto' }}>
+			{/* Resume changed banner */}
+			{resumeChangedSinceMatch && layer === 'verdict' && (
+				<button
+					onClick={() => {
+						if (!selectedJob?.id || !formData.id) return
+						matchLoadedCalledRef.current = false
+						prevJobIdRef.current = null
+						fetcher.submit(
+							JSON.stringify({ resumeId: formData.id, jobId: selectedJob.id }),
+							{ method: 'POST', action: '/resources/experience-match', encType: 'application/json' },
+						)
+					}}
+					style={{
+						padding: '10px 14px',
+						marginBottom: 16,
+						borderRadius: 8,
+						background: `${BRAND}10`,
+						border: `1px solid ${BRAND}30`,
+						color: BRAND,
+						fontSize: 13,
+						fontWeight: 500,
+						cursor: 'pointer',
+						textAlign: 'left',
+						width: '100%',
+					}}
+				>
+					Resume updated. Tap to refresh analysis.
+				</button>
+			)}
 			{/* ═══ VERDICT ═══ */}
 			<div>
 				<div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: c.dim }}>
@@ -547,13 +587,23 @@ export function TruthPanel({
 					{hasMissingReqs && !isMismatch && (
 						<>
 							<div style={{ fontSize: 14, color: c.muted, marginBottom: 4 }}>
-								{missingReqs.length} thing{missingReqs.length > 1 ? 's' : ''} could strengthen this. Do you have experience with any of them?
+								{missingReqs.length} thing{missingReqs.length > 1 ? 's' : ''} could strengthen this:
+							</div>
+							<div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
+								{missingReqs.slice(0, 4).map((req, i) => (
+									<div key={i} style={{ fontSize: 13, color: c.text, padding: '4px 0', lineHeight: 1.4 }}>
+										• {req}
+									</div>
+								))}
+								{missingReqs.length > 4 && (
+									<div style={{ fontSize: 12, color: c.dim }}>+{missingReqs.length - 4} more</div>
+								)}
 							</div>
 							<button
 								onClick={() => setLayer('conversation')}
 								style={{ background: BRAND, color: '#fff', fontSize: 14, fontWeight: 700, padding: '12px 20px', borderRadius: 10, border: 'none', cursor: 'pointer', width: '100%' }}
 							>
-								Let's find out →
+								Tailor my resume →
 							</button>
 						</>
 					)}
@@ -569,7 +619,7 @@ export function TruthPanel({
 						onClick={onSkipRole}
 						style={{ background: 'none', color: c.dim, fontSize: 14, fontWeight: 600, padding: '10px 20px', borderRadius: 10, border: `1px solid ${c.border}`, cursor: 'pointer', width: '100%' }}
 					>
-						Skip this role
+						Skip{selectedJob?.title ? ` ${selectedJob.title}` : ' this role'}
 					</button>
 					{match.skipSuggestion && isMismatch && (
 						<div style={{ fontSize: 13, color: c.dim, marginTop: 4, lineHeight: 1.5 }}>
@@ -671,7 +721,7 @@ export function TruthPanel({
 								width: '100%',
 							}}
 						>
-							Download & apply
+							Download PDF
 						</button>
 						{!hasCoverLetter && (
 							<button
@@ -687,6 +737,25 @@ export function TruthPanel({
 						>
 							Next job →
 						</button>
+						{match.level !== 'strong' && (
+							<button
+								onClick={() => setLayer('verdict')}
+								style={{
+									background: `${BRAND}10`,
+									border: `1px solid ${BRAND}30`,
+									color: BRAND,
+									fontSize: 14,
+									fontWeight: 600,
+									padding: '10px 20px',
+									borderRadius: 10,
+									cursor: 'pointer',
+									width: '100%',
+									marginTop: 4,
+								}}
+							>
+								Get more suggestions
+							</button>
+						)}
 					</div>
 
 					{onUndoBullets && (

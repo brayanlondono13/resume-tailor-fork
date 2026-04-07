@@ -321,9 +321,13 @@ export function FloatingToolbar({
 					background: #fef2f2;
 					color: #dc2626;
 				}
-				.floating-toolbar-btn.ai:hover:not(:disabled) {
+				.floating-toolbar-btn.ai {
 					background: #f5f3ff;
 					color: #7c3aed;
+				}
+				.floating-toolbar-btn.ai:hover:not(:disabled) {
+					background: #ede9fe;
+					color: #6d28d9;
 				}
 			`}</style>
 			<div className="floating-toolbar-wrap">

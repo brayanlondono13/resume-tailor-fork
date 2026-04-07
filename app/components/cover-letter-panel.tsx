@@ -102,13 +102,13 @@ export function CoverLetterPanel({
 						Back to Assessment
 					</span>
 				</button>
-				<div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+				<div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
 					<button
 						onClick={onRegenerate}
 						disabled={isGenerating}
 						title="Regenerate"
 						style={{
-							padding: 8,
+							padding: '6px 10px',
 							borderRadius: 8,
 							border: 'none',
 							background: 'transparent',
@@ -116,7 +116,7 @@ export function CoverLetterPanel({
 							color: c.dim,
 							display: 'flex',
 							alignItems: 'center',
-							justifyContent: 'center',
+							gap: 4,
 							opacity: isGenerating ? 0.5 : 1,
 						}}
 						onMouseEnter={e => {
@@ -126,14 +126,15 @@ export function CoverLetterPanel({
 							;(e.currentTarget as HTMLButtonElement).style.background = 'transparent'
 						}}
 					>
-						<RefreshCw size={16} strokeWidth={1.75} />
+						<RefreshCw size={14} strokeWidth={1.75} />
+						<span style={{ fontSize: 11 }}>Redo</span>
 					</button>
 					<button
 						onClick={handleCopy}
 						disabled={!coverLetterText}
 						title="Copy"
 						style={{
-							padding: 8,
+							padding: '6px 10px',
 							borderRadius: 8,
 							border: 'none',
 							background: 'transparent',
@@ -141,7 +142,7 @@ export function CoverLetterPanel({
 							color: c.dim,
 							display: 'flex',
 							alignItems: 'center',
-							justifyContent: 'center',
+							gap: 4,
 							opacity: coverLetterText ? 1 : 0.5,
 						}}
 						onMouseEnter={e => {
@@ -151,14 +152,15 @@ export function CoverLetterPanel({
 							;(e.currentTarget as HTMLButtonElement).style.background = 'transparent'
 						}}
 					>
-						<Copy size={16} strokeWidth={1.75} />
+						<Copy size={14} strokeWidth={1.75} />
+						<span style={{ fontSize: 11 }}>Copy</span>
 					</button>
 					<button
 						onClick={handleDownload}
 						disabled={!coverLetterText}
 						title="Download"
 						style={{
-							padding: 8,
+							padding: '6px 10px',
 							borderRadius: 8,
 							border: 'none',
 							background: 'transparent',
@@ -166,7 +168,7 @@ export function CoverLetterPanel({
 							color: c.dim,
 							display: 'flex',
 							alignItems: 'center',
-							justifyContent: 'center',
+							gap: 4,
 							opacity: coverLetterText ? 1 : 0.5,
 						}}
 						onMouseEnter={e => {
@@ -176,7 +178,8 @@ export function CoverLetterPanel({
 							;(e.currentTarget as HTMLButtonElement).style.background = 'transparent'
 						}}
 					>
-						<Download size={16} strokeWidth={1.75} />
+						<Download size={14} strokeWidth={1.75} />
+						<span style={{ fontSize: 11 }}>Save</span>
 					</button>
 				</div>
 			</div>

@@ -3,6 +3,7 @@ import {
 	ChevronDown,
 	ChevronRight,
 	Circle,
+	Lock,
 	Rocket,
 	X,
 } from 'lucide-react'
@@ -53,24 +54,28 @@ export function OnboardingWidget({
 			label: 'Create a resume',
 			done: !!(hasResume),
 			action: onResumeClick,
+			locked: false,
 		},
 		{
 			id: 'job',
 			label: 'Add a target job',
 			done: !!hasJob,
 			action: onJobClick,
+			locked: !hasResume,
 		},
 		{
 			id: 'match',
 			label: 'Review your match',
 			done: hasReviewedMatch,
 			action: undefined,
+			locked: !hasResume || !hasJob,
 		},
 		{
 			id: 'action',
 			label: 'Take your first action',
 			done: hasTakenAction,
 			action: undefined,
+			locked: !hasReviewedMatch,
 		},
 	]
 
@@ -161,14 +166,14 @@ export function OnboardingWidget({
 						{steps.map(step => (
 							<div
 								key={step.id}
-								onClick={!step.done ? step.action : undefined}
+								onClick={!step.done && !step.locked ? step.action : undefined}
 								style={{
 									display: 'flex',
 									alignItems: 'center',
 									gap: 10,
 									padding: '8px 0',
-									cursor: step.done ? 'default' : 'pointer',
-									opacity: step.done ? 0.6 : 1,
+									cursor: step.done || step.locked ? 'default' : 'pointer',
+									opacity: step.done ? 0.6 : step.locked ? 0.4 : 1,
 								}}
 							>
 								{step.done ? (
@@ -177,19 +182,21 @@ export function OnboardingWidget({
 										color={SUCCESS}
 										strokeWidth={1.75}
 									/>
+								) : step.locked ? (
+									<Lock size={16} color={c.dim} strokeWidth={1.75} />
 								) : (
 									<Circle size={16} color={c.dim} strokeWidth={1.75} />
 								)}
 								<span
 									style={{
 										fontSize: 13,
-										color: step.done ? c.dim : c.text,
+										color: step.done || step.locked ? c.dim : c.text,
 										textDecoration: step.done ? 'line-through' : 'none',
 									}}
 								>
 									{step.label}
 								</span>
-								{!step.done && (
+								{!step.done && !step.locked && (
 									<ChevronRight
 										size={12}
 										color={c.dim}

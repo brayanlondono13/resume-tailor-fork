@@ -31,6 +31,8 @@ import {
 	Eye,
 	EyeOff,
 	Trash2,
+	Undo2,
+	HelpCircle,
 } from 'lucide-react'
 import { SubscribeModal } from '~/components/subscribe-modal.tsx'
 import { getStripeSubscription, getUserId } from '~/utils/auth.server.ts'
@@ -70,6 +72,7 @@ import { useOnboardingFlow } from '~/hooks/use-onboarding-flow.ts'
 import { JobPasteModal } from '~/components/job-paste-modal.tsx'
 import { BuilderNav } from '~/components/builder-nav.tsx'
 import { OnboardingWidget } from '~/components/onboarding-widget.tsx'
+import { SpotlightOverlay } from '~/components/spotlight-overlay.tsx'
 import { TruthPanel } from '~/components/truth-panel.tsx'
 import { CoverLetterPanel } from '~/components/cover-letter-panel.tsx'
 import { TEMPLATE_META, FONT_PAIRINGS, COLOR_PALETTE } from '~/utils/templates/registry.ts'
@@ -490,8 +493,7 @@ function SlideOver({
 				style={{
 					position: 'absolute',
 					inset: 0,
-					background: 'rgba(0,0,0,0.4)',
-					backdropFilter: 'blur(4px)',
+					background: 'rgba(0,0,0,0.25)',
 					opacity: visible ? 1 : 0,
 					transition: 'opacity 200ms ease',
 				}}
@@ -607,8 +609,11 @@ export default function ResumeBuilder() {
 	const [hasTakenAction, setHasTakenAction] = useState(false)
 	const [editingResumeId, setEditingResumeId] = useState<string | null>(null)
 	const [matchRefetchKey, setMatchRefetchKey] = useState(0)
+	const [resumeContentVersion, setResumeContentVersion] = useState(0)
 	const undoSnapshotRef = useRef<typeof formData | null>(null)
 	const skipUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+	const undoHistoryRef = useRef<ResumeData[]>([])
+	const MAX_UNDO_HISTORY = 10
 	const bulletUndoMapRef = useRef<Map<string, { action: 'rewrite' | 'new'; experienceId: string; originalText: string | null }>>(new Map())
 	const [pendingHighlights, setPendingHighlights] = useState<string[]>([])
 	const [coachStep, setCoachStep] = useState<number | null>(null)
@@ -673,6 +678,23 @@ export default function ResumeBuilder() {
 		window.addEventListener('keydown', handler)
 		return () => window.removeEventListener('keydown', handler)
 	}, [])
+
+	// Global Ctrl+Z undo for structural changes (only when iframe doesn't have focus)
+	useEffect(() => {
+		const handler = (e: KeyboardEvent) => {
+			if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey) {
+				// Don't capture Ctrl+Z if the iframe has focus (let contentEditable handle it)
+				const active = document.activeElement
+				if (active?.tagName === 'IFRAME') return
+				if (undoHistoryRef.current.length > 0) {
+					e.preventDefault()
+					handleUndo()
+				}
+			}
+		}
+		window.addEventListener('keydown', handler)
+		return () => window.removeEventListener('keydown', handler)
+	}, [handleUndo])
 
 	useEffect(() => {
 		if (!profileOpen) return
@@ -758,6 +780,7 @@ export default function ResumeBuilder() {
 			method: 'POST',
 			action: '/resources/save-resume',
 		})
+		setResumeContentVersion(v => v + 1)
 	}, 1000)
 	debouncedSaveRef.current = debouncedSave
 
@@ -1040,19 +1063,21 @@ export default function ResumeBuilder() {
 		oldIndex: number,
 		newIndex: number,
 	) => {
-		if (!formData.experiences) return
-		const newFormData = {
-			...formData,
-			experiences: formData.experiences.map(exp => {
-				if (exp.id !== experienceId || !exp.descriptions) return exp
-				return {
-					...exp,
-					descriptions: moveArray(exp.descriptions, oldIndex, newIndex),
-				}
-			}),
-		}
-		setFormData(newFormData)
-		debouncedSave(newFormData)
+		setFormData(prev => {
+			if (!prev.experiences) return prev
+			const newFormData = {
+				...prev,
+				experiences: prev.experiences.map(exp => {
+					if (exp.id !== experienceId || !exp.descriptions) return exp
+					return {
+						...exp,
+						descriptions: moveArray(exp.descriptions, oldIndex, newIndex),
+					}
+				}),
+			}
+			debouncedSave(newFormData)
+			return newFormData
+		})
 	}
 
 	const updateEduField = (
@@ -1271,7 +1296,6 @@ export default function ResumeBuilder() {
 			if (existingForJob && existingForJob.id !== formData.id) {
 				handleResumeSwitch(existingForJob.id!)
 				setSelectedJob(job)
-				setSidebar(false)
 				trackLegacyEvent('job_selected', {
 					jobId: job.id,
 					hasJobDescription: !!(job?.content && job.content.trim().length > 0),
@@ -1284,7 +1308,6 @@ export default function ResumeBuilder() {
 			// Blank resume — just attach job directly, no clone needed
 			if (isResumeBlank(formData)) {
 				setSelectedJob(job)
-				setSidebar(false)
 				const newFormData = { ...formData, jobId: job.id, job }
 				setFormData(newFormData)
 				debouncedSave(newFormData)
@@ -1305,7 +1328,6 @@ export default function ResumeBuilder() {
 
 			// Clone the current resume for this job
 			setSelectedJob(job)
-			setSidebar(false)
 
 			cloneForJobFetcher.submit(
 				{
@@ -1709,8 +1731,23 @@ export default function ResumeBuilder() {
 				icon: Briefcase,
 				action: () => setShowCreateJob(true),
 			},
+			{
+				id: 'undo',
+				label: 'Undo Last Change',
+				icon: Undo2,
+				action: handleUndo,
+			},
+			{
+				id: 'walkthrough',
+				label: 'Replay Walkthrough',
+				icon: HelpCircle,
+				action: () => {
+					if (typeof window !== 'undefined') localStorage.removeItem('builder_coach_dismissed')
+					setCoachStep(0)
+				},
+			},
 		],
-		[isDark, toggleDarkMode, handleClickDownloadPDF],
+		[isDark, toggleDarkMode, handleClickDownloadPDF, handleUndo],
 	)
 
 	const filteredCommands = cmdSearch
@@ -1814,6 +1851,19 @@ export default function ResumeBuilder() {
 	/* ═══ IFRAME HANDLERS ═══ */
 	const handleIframeFieldChange = useCallback(
 		(fieldPath: string, value: string) => {
+			// Update active section based on which field is being edited
+			if (fieldPath === 'about' || fieldPath === 'name' || fieldPath === 'role' || fieldPath === 'email' || fieldPath === 'phone' || fieldPath === 'location' || fieldPath === 'website') {
+				setActiveSection('summary')
+			} else if (fieldPath.startsWith('experiences.')) {
+				setActiveSection('experience')
+			} else if (fieldPath.startsWith('education.')) {
+				setActiveSection('education')
+			} else if (fieldPath.startsWith('skills.')) {
+				setActiveSection('skills')
+			} else if (fieldPath.startsWith('hobbies.')) {
+				setActiveSection('hobbies')
+			}
+
 			if (
 				[
 					'name',
@@ -1881,8 +1931,25 @@ export default function ResumeBuilder() {
 		],
 	)
 
+	const pushUndo = useCallback(() => {
+		const snapshot = structuredClone(formData)
+		undoHistoryRef.current = [...undoHistoryRef.current.slice(-(MAX_UNDO_HISTORY - 1)), snapshot]
+	}, [formData])
+
+	const handleUndo = useCallback(() => {
+		const history = undoHistoryRef.current
+		if (history.length === 0) return
+		const prev = history[history.length - 1]
+		undoHistoryRef.current = history.slice(0, -1)
+		setFormData(prev)
+		debouncedSave(prev)
+		iframeComponentRef.current?.markStructuralUpdate()
+		toast({ title: 'Change undone' })
+	}, [debouncedSave])
+
 	const handleStructuralAction = useCallback(
 		(action: StructuralAction) => {
+			pushUndo()
 			iframeComponentRef.current?.flushPendingEdits()
 			iframeComponentRef.current?.markStructuralUpdate()
 			switch (action.type) {
@@ -1944,6 +2011,7 @@ export default function ResumeBuilder() {
 			deleteSkill,
 			deleteHobby,
 			toggleSectionVisibility,
+			pushUndo,
 		],
 	)
 
@@ -2355,6 +2423,7 @@ export default function ResumeBuilder() {
 									</div>
 								)}
 								<div
+									data-onboarding="add-job"
 									onClick={() => setShowCreateJob(true)}
 									style={{
 										display: 'flex',
@@ -2606,6 +2675,33 @@ export default function ResumeBuilder() {
 					/>
 				</div>
 
+				{/* SCORE PANEL TOGGLE (when hidden) */}
+				{!scorePanel && (
+					<button
+						onClick={() => setScorePanel(true)}
+						title="Show Match Analysis"
+						style={{
+							position: 'absolute',
+							right: 0,
+							top: '50%',
+							transform: 'translateY(-50%)',
+							width: 24,
+							height: 64,
+							borderRadius: '8px 0 0 8px',
+							border: `1px solid ${c.border}`,
+							borderRight: 'none',
+							background: c.bgEl,
+							cursor: 'pointer',
+							display: 'flex',
+							alignItems: 'center',
+							justifyContent: 'center',
+							zIndex: 10,
+						}}
+					>
+						<Target size={12} color={c.dim} strokeWidth={2} />
+					</button>
+				)}
+
 				{/* SCORE PANEL */}
 				{scorePanel && (
 					<div
@@ -2653,6 +2749,7 @@ export default function ResumeBuilder() {
 							selectedJob={selectedJob ?? null}
 							theme={c}
 							refetchKey={matchRefetchKey}
+						resumeContentVersion={resumeContentVersion}
 							onGenerateCoverLetter={() => {
 								setHasTakenAction(true)
 								handleGenerateCoverLetter()
@@ -3332,6 +3429,20 @@ export default function ResumeBuilder() {
 					</>
 				)
 			})()}
+
+			{/* ═══ ONBOARDING SPOTLIGHT ═══ */}
+			{onboarding.spotlightTarget && (
+				<SpotlightOverlay
+					targetSelector={onboarding.spotlightTarget}
+					enabled={!showCreationModal}
+				>
+					{onboarding.spotlightHint && (
+						<div style={{ padding: '8px 12px', background: c.bgEl, borderRadius: 8, border: `1px solid ${c.border}`, fontSize: 13, color: c.text, maxWidth: 220 }}>
+							{onboarding.spotlightHint}
+						</div>
+					)}
+				</SpotlightOverlay>
+			)}
 
 			{/* ═══ ONBOARDING WIDGET ═══ */}
 			{!showCreationModal && <OnboardingWidget

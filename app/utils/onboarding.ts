@@ -68,16 +68,16 @@ export function getOnboardingStage(
 
 /**
  * Get the spotlight target selector for the current stage.
- * The new Truth Panel flow does not use spotlight overlays.
  */
-export function getSpotlightTarget(_stage: OnboardingStage): string | null {
+export function getSpotlightTarget(stage: OnboardingStage): string | null {
+	if (stage === 'needs_job') return '[data-onboarding="add-job"]'
 	return null
 }
 
 /**
  * Get the hint text for the current spotlight.
- * The new Truth Panel flow does not use spotlight hints.
  */
-export function getSpotlightHint(_stage: OnboardingStage): string | null {
+export function getSpotlightHint(stage: OnboardingStage): string | null {
+	if (stage === 'needs_job') return 'Add a target job to see how well your resume matches'
 	return null
 }
