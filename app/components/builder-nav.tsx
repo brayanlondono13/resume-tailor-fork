@@ -1,4 +1,5 @@
 import { Form, Link } from '@remix-run/react'
+import { useState, useEffect } from 'react'
 import {
 	ChevronDown,
 	Search,
@@ -81,6 +82,11 @@ export function BuilderNav({
 	AMBER,
 	SUCCESS,
 }: BuilderNavProps) {
+	const [isMac, setIsMac] = useState(true)
+	useEffect(() => {
+		setIsMac(/Mac|iPhone|iPad/.test(navigator.platform))
+	}, [])
+
 	return (
 		<div
 			style={{
@@ -152,7 +158,7 @@ export function BuilderNav({
 						fontFamily: 'system-ui',
 					}}
 				>
-					⌘K
+					{isMac ? '⌘K' : 'Ctrl+K'}
 				</span>
 			</div>
 			<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

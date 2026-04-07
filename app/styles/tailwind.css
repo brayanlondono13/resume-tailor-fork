@@ -7,6 +7,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Hide reCAPTCHA badge (required attribution added in footer per Google ToS) */
+.grecaptcha-badge {
+	visibility: hidden !important;
+}
+
 @layer base {
 	:root {
 		--font-sans: Nunito Sans, Nunito Sans Fallback;

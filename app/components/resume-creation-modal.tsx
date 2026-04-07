@@ -1,5 +1,5 @@
 import { useFetcher } from '@remix-run/react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { type ResumeData } from '~/utils/builder-resume.server.ts'
 import { X, FilePlus, Upload, Copy, Loader2, ChevronRight, Check } from 'lucide-react'
 
@@ -47,8 +47,19 @@ export function ResumeCreationModal({
 	const [showResumes, setShowResumes] = useState(false)
 
 	const isSubmitting = fetcher.state !== 'idle'
+	const [uploadError, setUploadError] = useState<string | null>(null)
+
+	// Watch for upload errors
+	useEffect(() => {
+		if (fetcher.state !== 'idle' || !fetcher.data) return
+		const data = fetcher.data as { error?: string } | undefined
+		if (data && typeof data === 'object' && 'error' in data) {
+			setUploadError(data.error || 'Failed to upload resume. Please try a different file.')
+		}
+	}, [fetcher.state, fetcher.data])
 
 	const handleClickUpload = () => {
+		setUploadError(null)
 		const isLoggedInAndHasSubscription = handleUploadResume()
 		if (isLoggedInAndHasSubscription) {
 			fileInputRef.current?.click()
@@ -140,6 +151,21 @@ export function ResumeCreationModal({
 				{/* Body */}
 				<div style={{ padding: '20px' }}>
 					<p style={{ fontSize: 13, color: c.muted, marginBottom: 16 }}>Choose how to start</p>
+
+					{uploadError && (
+						<div style={{
+							padding: '10px 14px',
+							marginBottom: 12,
+							borderRadius: 8,
+							background: '#FEF2F2',
+							border: '1px solid #FECACA',
+							color: '#DC2626',
+							fontSize: 13,
+							lineHeight: 1.5,
+						}}>
+							{uploadError}
+						</div>
+					)}
 
 					<input
 						type="file"

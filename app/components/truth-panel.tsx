@@ -456,11 +456,24 @@ export function TruthPanel({
 	const isError = !isLoading && (!rawData || 'error' in rawData) && fetcher.state === 'idle' && prevJobIdRef.current !== null && selectedJob !== null
 	const match = rawData && !('error' in rawData) ? rawData as ExperienceMatch : undefined
 
-	/* ═══ Empty ═══ */
+	/* ═══ Empty: no job ═══ */
 	if (!selectedJob) {
 		return (
 			<div style={{ padding: 32, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center' }}>
 				<div style={{ fontSize: 16, fontWeight: 500, color: c.muted }}>Paste a job description to get started</div>
+			</div>
+		)
+	}
+
+	/* ═══ Empty: no resume content yet ═══ */
+	const hasResumeContent = (formData.experiences ?? []).some(
+		e => (e.descriptions ?? []).some(d => d.content && d.content.trim().length > 0),
+	)
+	if (!hasResumeContent && !isLoading && !match) {
+		return (
+			<div style={{ padding: 32, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', textAlign: 'center', gap: 8 }}>
+				<div style={{ fontSize: 16, fontWeight: 500, color: c.muted }}>Add your experience to see your match</div>
+				<div style={{ fontSize: 13, color: c.dim }}>Fill in at least one work experience with bullet points, then we'll analyze how well you match this role.</div>
 			</div>
 		)
 	}

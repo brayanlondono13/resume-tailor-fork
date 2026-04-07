@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useRef, useMemo } from 'react'
 import {
 	ChevronUp,
 	ChevronDown,
@@ -231,6 +231,8 @@ export function FloatingToolbar({
 		}
 	}, [hovered, formData, sectionOrder])
 
+	const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
 	if (!hovered || actions.length === 0) return null
 
 	// Position to the left of the hovered element, vertically centered
@@ -271,8 +273,14 @@ export function FloatingToolbar({
 		<div
 			style={style}
 			onMouseDown={(e) => e.preventDefault()}
-			onMouseEnter={() => { if (toolbarHoveredRef) (toolbarHoveredRef as React.MutableRefObject<boolean>).current = true }}
-			onMouseLeave={() => { if (toolbarHoveredRef) { (toolbarHoveredRef as React.MutableRefObject<boolean>).current = false; onDismiss?.() } }}
+			onMouseEnter={() => {
+				if (dismissTimerRef.current) { clearTimeout(dismissTimerRef.current); dismissTimerRef.current = null }
+				if (toolbarHoveredRef) (toolbarHoveredRef as React.MutableRefObject<boolean>).current = true
+			}}
+			onMouseLeave={() => {
+				if (toolbarHoveredRef) (toolbarHoveredRef as React.MutableRefObject<boolean>).current = false
+				dismissTimerRef.current = setTimeout(() => { dismissTimerRef.current = null; onDismiss?.() }, 300)
+			}}
 			role="toolbar"
 			aria-label="Element actions"
 		>

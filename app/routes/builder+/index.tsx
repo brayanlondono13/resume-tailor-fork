@@ -3334,7 +3334,7 @@ export default function ResumeBuilder() {
 			})()}
 
 			{/* ═══ ONBOARDING WIDGET ═══ */}
-			<OnboardingWidget
+			{!showCreationModal && <OnboardingWidget
 				isComplete={onboarding.isComplete}
 				dismissed={onboardingDismissed}
 				collapsed={onboardingCollapsed}
@@ -3347,7 +3347,7 @@ export default function ResumeBuilder() {
 				onResumeClick={() => scrollToSection('summary')}
 				onJobClick={() => setShowCreateJob(true)}
 				c={c}
-			/>
+			/>}
 		</div>
 	)
 }
